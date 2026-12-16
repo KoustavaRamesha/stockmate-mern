@@ -1,0 +1,31 @@
+{
+  "name": "stockmate",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "StockMate - a small inventory tracker for shops, built with MongoDB, Express, React and Node.js",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev --workspace server\" \"npm run dev --workspace client\"",
+    "dev:server": "npm run dev --workspace server",
+    "dev:client": "npm run dev --workspace client",
+    "build": "npm run build --workspace client",
+    "start": "npm run start --workspace server",
+    "test": "npm run test --workspace server",
+    "seed": "npm run seed --workspace server",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
