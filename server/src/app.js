@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -28,6 +31,23 @@ export function createApp({ beforeRoutes = [] } = {}) {
 
   for (const middleware of beforeRoutes) app.use(middleware);
   app.use('/api', apiRouter);
+
+  // Single-server hosting (for example Render): after `npm run build`, serve
+  // the React app and its client-side routes from this server too. On Vercel
+  // the client is a separate service, and tests run without a build, so this
+  // block does nothing there.
+  const clientDist = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../client/dist',
+  );
+  const indexHtml = path.join(clientDist, 'index.html');
+  if (env.nodeEnv !== 'test' && fs.existsSync(indexHtml)) {
+    app.use(express.static(clientDist, { index: false }));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
+      res.sendFile(indexHtml);
+    });
+  }
 
   app.use(notFound);
   app.use(errorHandler);

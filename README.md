@@ -22,7 +22,7 @@ history of every change.
 - [Validation and error handling](#validation-and-error-handling)
 - [Setup and installation](#setup-and-installation)
 - [Run the application](#run-the-application)
-- [Deploy to Vercel](#deploy-to-vercel)
+- [Deploy](#deploy)
 - [Tests](#tests)
 - [Screenshots and demonstration](#screenshots-and-demonstration)
 - [AI development experience (Code0)](#ai-development-experience-code0)
@@ -327,13 +327,19 @@ You can also start each part separately: `npm run dev:server` and `npm run dev:c
 
 ```bash
 npm run build          # builds client/dist
-npm start              # starts the API server (serves /api only)
+npm start              # starts the API server on PORT (default 5000) and serves client/dist
 ```
 
-Serve `client/dist` with any static host and set `VITE_API_BASE_URL` at build time if the API is
-on a different origin. See [Known limitations](#known-limitations).
+When `client/dist` exists, `npm start` serves the React app from the same server as the API, with
+`/api/...` going to the API and every other path going to `index.html`. Open
+<http://localhost:5000> after `npm run build` to use the production build.
 
-## Deploy to Vercel
+You can also host `client/dist` on a static host and set `VITE_API_BASE_URL` at build time if the
+API is on a different origin. See [Known limitations](#known-limitations).
+
+## Deploy
+
+### Vercel (two services)
 
 `vercel.json` at the repository root deploys the whole repo as one Vercel project with two
 [services](https://vercel.com/docs/services):
@@ -376,6 +382,21 @@ the same database before you deploy, or deploy first and then run it.
 
 The Vercel CLI (`vercel dev`) also runs both services locally. It needs the same variables in a
 `.env` file at the repository root.
+
+### Other Node hosts (Render, Railway, and similar)
+
+One web service can run the whole app, because `npm start` serves both the API and the built
+React app:
+
+- **Build command:** `npm install && npm run build`
+- **Start command:** `npm start`
+- **Environment variables:** `MONGO_URI`, `JWT_SECRET`, and optionally `JWT_EXPIRES_IN`. Do not set
+  `PORT`; the host provides it. `CLIENT_ORIGIN` is not needed because the page and the API share
+  one origin. Set `NODE_ENV=production`.
+- **Health check path:** `/api/health`
+
+In MongoDB Atlas, allow connections from the host (Network Access -> `0.0.0.0/0` is the simple
+option for a demo). Create the demo data with `npm run seed` locally against the same database.
 
 ## Tests
 
@@ -492,10 +513,10 @@ Suggested structure for each activity:
   component or end-to-end tests.
 - **Mobile tables scroll sideways.** On narrow screens the product and history tables scroll
   horizontally inside their card; the page itself does not scroll sideways.
-- **Deployment targets Vercel or separate hosts.** `vercel.json` deploys the client and server as
-  two Vercel services. The Express server does not serve the built React app itself, so on other
-  hosts you still need to host `client/dist` separately, set `VITE_API_BASE_URL`, and allow that
-  origin in `CLIENT_ORIGIN`.
+- **Two deployment shapes.** On Vercel, `vercel.json` deploys the client and the server as two
+  services. On a plain Node host, `npm start` serves both the API and the built React app from one
+  server; static files are then sent by Express, not by a CDN. Hosting `client/dist` on a
+  different origin (with `VITE_API_BASE_URL` and `CLIENT_ORIGIN`) also works.
 - **MongoDB transactions are not used.** The rollback in `stock.service.js` compensates a failed
   insert. A full transaction would need a replica set (Atlas provides one, a local standalone
   MongoDB does not).
