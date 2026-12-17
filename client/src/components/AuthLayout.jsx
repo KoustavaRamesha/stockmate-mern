@@ -11,7 +11,9 @@ export default function AuthLayout({ title, subtitle, children }) {
           <span className="brand-name">StockMate</span>
         </div>
         <div className="auth-hero-copy">
-          <h1>Know what is on your shelves.</h1>
+          <h1>
+            Know what is on your <em>shelves.</em>
+          </h1>
           <p>
             StockMate is a simple inventory tracker for small shops. Track products, record every
             stock change and see what needs restocking before you run out.
