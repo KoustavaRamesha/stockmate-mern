@@ -22,6 +22,7 @@ history of every change.
 - [Validation and error handling](#validation-and-error-handling)
 - [Setup and installation](#setup-and-installation)
 - [Run the application](#run-the-application)
+- [Deploy to Vercel](#deploy-to-vercel)
 - [Tests](#tests)
 - [Screenshots and demonstration](#screenshots-and-demonstration)
 - [AI development experience (Code0)](#ai-development-experience-code0)
@@ -109,6 +110,7 @@ The repository is an npm workspace with two packages, `server` and `client`.
 ```
 stockmate/
 ├── package.json              # workspace scripts: dev, build, test, lint, seed
+├── vercel.json               # Vercel project: two services (client, server) and routing
 ├── eslint.config.js          # one ESLint flat config for server and client
 ├── docs/
 │   ├── CODE0_GUIDE.md        # how Code0 was used + notes template
@@ -116,7 +118,8 @@ stockmate/
 ├── server/
 │   ├── .env.example
 │   ├── src/
-│   │   ├── server.js         # loads env, connects MongoDB, starts HTTP server
+│   │   ├── server.js         # local server: loads env, connects MongoDB, listens on PORT
+│   │   ├── index.js          # Vercel entry: exports the Express app, connects MongoDB lazily
 │   │   ├── app.js            # Express app: helmet, cors, json, routes, 404, error handler
 │   │   ├── config/           # env.js (validated env vars), db.js (Mongoose connect)
 │   │   ├── routes/           # thin route tables -> middleware -> controllers
@@ -330,6 +333,50 @@ npm start              # starts the API server (serves /api only)
 Serve `client/dist` with any static host and set `VITE_API_BASE_URL` at build time if the API is
 on a different origin. See [Known limitations](#known-limitations).
 
+## Deploy to Vercel
+
+`vercel.json` at the repository root deploys the whole repo as one Vercel project with two
+[services](https://vercel.com/docs/services):
+
+| Service | Folder | Framework | Entry | Public path |
+| --- | --- | --- | --- | --- |
+| `client` | `client` | Vite | `client/index.html` | everything not under `/api` |
+| `server` | `server` | Express | `server/src/index.js` | `/api/*` |
+
+The top-level rewrites send `/api/...` to the `server` service (Express still sees the `/api`
+prefix, as in local development) and every other path to the `client` service, where client-side
+routes fall back to `index.html`. The React app already calls `/api` on its own domain, so no
+build-time API URL and no service binding is needed.
+
+`server/src/index.js` is the Vercel entry. It exports the Express app and opens the MongoDB
+connection on the first request, then reuses it for later requests on the same function instance.
+Local development (`npm run dev`) and `npm start` still use `server/src/server.js`.
+
+### Steps
+
+1. Push the repository to GitHub.
+2. In Vercel, choose **Add New -> Project** and import the repository. Keep the **Root Directory**
+as the repository root: that is where `vercel.json` is, and each service has its own `root`.
+3. Add these environment variables for Production and Preview:
+
+   | Variable | Value |
+   | --- | --- |
+   | `MONGO_URI` | Your Atlas connection string (same as in `server/.env`) |
+   | `JWT_SECRET` | A long random string |
+   | `JWT_EXPIRES_IN` | Optional, default `7d` |
+
+   Do not set `PORT` (Vercel provides it). `CLIENT_ORIGIN` is not needed: the page calls `/api`
+on the same domain, so the browser never makes a cross-origin request.
+4. Deploy. Check `https://<your-project>.vercel.app/api/health`: it should return
+   `{"status":"ok","service":"stockmate-api"}`. Then open the site, log in with the demo
+   account (if you ran `npm run seed` against the same database) or register a new account.
+
+Demo data is not created automatically. Run `npm run seed` locally with `MONGO_URI` pointing to
+the same database before you deploy, or deploy first and then run it.
+
+The Vercel CLI (`vercel dev`) also runs both services locally. It needs the same variables in a
+`.env` file at the repository root.
+
 ## Tests
 
 ```bash
@@ -445,8 +492,10 @@ Suggested structure for each activity:
   component or end-to-end tests.
 - **Mobile tables scroll sideways.** On narrow screens the product and history tables scroll
   horizontally inside their card; the page itself does not scroll sideways.
-- **No deployment configuration.** The Express server does not serve the built React app. In
-  production, host `client/dist` separately and set `VITE_API_BASE_URL`.
+- **Deployment targets Vercel or separate hosts.** `vercel.json` deploys the client and server as
+  two Vercel services. The Express server does not serve the built React app itself, so on other
+  hosts you still need to host `client/dist` separately, set `VITE_API_BASE_URL`, and allow that
+  origin in `CLIENT_ORIGIN`.
 - **MongoDB transactions are not used.** The rollback in `stock.service.js` compensates a failed
   insert. A full transaction would need a replica set (Atlas provides one, a local standalone
   MongoDB does not).
