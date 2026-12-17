@@ -160,14 +160,15 @@ async function seed() {
   }
 
   // Spread the history over the last few days so the timeline looks real.
+  // Mongoose treats createdAt as immutable, so use the native collection here.
   const now = Date.now();
   const stepMs = 3 * 60 * 60 * 1000;
   for (let i = 0; i < createdMovements.length; i += 1) {
     const age = (createdMovements.length - i) * stepMs;
-    await Movement.updateOne(
+    const when = new Date(now - age);
+    await Movement.collection.updateOne(
       { _id: createdMovements[i]._id },
-      { $set: { createdAt: new Date(now - age), updatedAt: new Date(now - age) } },
-      { timestamps: false },
+      { $set: { createdAt: when, updatedAt: when } },
     );
   }
 
