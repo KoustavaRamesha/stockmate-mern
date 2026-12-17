@@ -297,7 +297,8 @@ Edit `server/.env`:
 npm run seed
 ```
 
-This creates (or resets) the demo account with 14 products and their stock history:
+This creates (or resets) the demo account with 14 products and 30 movements (stock history spread
+over the last few days, so the dashboard and history look realistic):
 
 - Email: `demo@stockmate.test`
 - Password: `demo1234`
@@ -368,8 +369,15 @@ These were found by running the checks and fixed before the final commit:
    visually hidden `.sr-only` table header (absolutely positioned) escaped the scrollable table
    wrapper. Fixed with `minmax(0, 1fr)` for the mobile grid, a scrollable nav bar, and
    `position: relative` on `.table-wrap`. After the fix the page width equals the viewport.
+5. The seed script tried to backdate movements with `Movement.updateOne(...)`, but Mongoose
+   treats `createdAt` as immutable, so every seeded movement kept the same timestamp. Fixed by
+   updating through the native collection (`Movement.collection.updateOne`). Verified in the
+   history page: timestamps now step back 3 hours per movement.
 
 ## Screenshots and demonstration
+
+All screenshots are from the running app connected to MongoDB Atlas, with the demo data loaded by
+`npm run seed` (desktop viewport, 1440 x 960).
 
 | Login | Dashboard |
 | --- | --- |
