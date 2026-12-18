@@ -1,5 +1,7 @@
 # StockMate
 
+**Live Demo:** [https://stockmate-mern.vercel.app/](https://stockmate-mern.vercel.app/)
+
 **StockMate** is a small inventory tracker for shop owners, built with the **MERN stack**
 (MongoDB, Express.js, React.js, Node.js). It answers three everyday questions for a small shop:
 what is in stock, what is running low, and what changed recently.
@@ -477,21 +479,51 @@ All screenshots are from the running app connected to MongoDB Atlas, with the de
 
 ## AI development experience (Code0)
 
-> **TODO (author):** This section is a placeholder. Use Code0 on this repository, then replace
-> this block with 3-5 real activities. A step-by-step plan with prompts and a notes template is in
-> [`docs/CODE0_GUIDE.md`](docs/CODE0_GUIDE.md). Keep only what you really did and checked.
+I used Code0 (CodeZero), the VS Code extension, to map the code and review risky parts. For each
+task, I opened the files Code0 named and ran the API tests.
 
-Suggested structure for each activity:
+### 1. Understanding the stock movement workflow
 
-```md
-### 1. <activity title>
+I used Code0 Feature Mapping and Code Graph to trace the path from the stock form to the database.
+Code0 followed `StockModal.jsx` → `apiRequest()` in `client/src/api/client.js`
+→ the movements route → `createForProduct()` in `movement.controller.js` → `recordMovement()` in
+`server/src/services/stock.service.js`. It noted that `Movement` records store `delta` and
+`balanceAfter`. I opened those files and followed one stock-out request by hand, then ran the
+movement tests. Outcome: I have a clear map of what each layer does.
 
-- **Code0 feature used:** <Chat / Feature Mapping / Plan + Tasks / Code Graph / Agent>
-- **Prompt:** "<the prompt you used>"
-- **How it helped:** <what Code0 found or suggested>
-- **What I verified myself:** <files read, commands run, behaviour checked in the app>
-- **Outcome:** <what was kept, changed, rejected or fixed>
-```
+### 2. Debugging stock quantity and concurrency risks
+
+In Code0 Chat, I asked what happens when two stock-out requests arrive together. Code0 explained
+that `recordMovement()` uses atomic `findOneAndUpdate()`: stock out has the condition
+`quantity: { $gte: quantity }` and `$inc: { quantity: -quantity }`. When no document matches, it
+returns HTTP 409. If `Movement.create()` fails, the code rolls the stock change back. Code0 also
+pointed to consistency risks in the rollback and in the `adjust` path. I checked the service and
+tests myself: `adjust` reads and then sets the value, so two count corrections keep the later one.
+Outcome: I kept the design and recorded the `adjust` risk in Known limitations.
+
+### 3. Database schema and data isolation
+
+Using Code Graph and Chat, I asked Code0 about the product schema and owner separation. It showed
+the `owner` field in `Product.js`, `uppercase: true` on `sku`, and the compound unique index on
+`owner` and `sku`, so two shops can use the same SKU. It also found `owner` filters in stock
+queries. I read `Product.js` and `stock.service.js`, then ran the tests for duplicate SKU per owner
+and cross-owner access. Outcome: duplicate prevention and data isolation work as intended.
+
+### 4. Testing and edge cases
+
+Code0 Agent and Chat reviewed `server/test/movements.test.js` and listed the existing coverage: stock in and out, insufficient stock (409), exact depletion to zero, stock count
+adjustments, invalid input (400), missing products (404), cross-account access and history
+filtering. I checked the test names and ran `npm test`. Outcome: Code0 helped me spot two missing cases:
+concurrent stock-out requests and rollback when a movement record fails. I did not add tests for
+them.
+
+### 5. Frontend validation and error handling
+
+Feature Mapping and Chat helped me review `StockModal.jsx`. Code0 showed how `handleSubmit()`
+checks quantity, how API field errors and messages are shown inside the modal, and how
+`aria-invalid`, `aria-describedby` and error clearing on input support users. I read the component
+and tried an invalid stock-out quantity in the app. Outcome: I understood the form states and kept
+the structure.
 
 ## Known limitations
 
